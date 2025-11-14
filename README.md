@@ -1,75 +1,82 @@
 # Synthetic E-commerce Data Pipeline
 
-Generate clean, reproducible synthetic datasets for a small e-commerce environment, load them into SQLite, and explore pre-defined analytical queries—all with a single, minimal codebase.
+A single script that creates synthetic customers, products, and orders, persists them as CSV files, loads them into SQLite, and runs opinionated analytics so you can demonstrate end-to-end data workflows without wrangling messy inputs.
 
-## Project Structure
+## Why This Exists
+
+- **Deterministic demos**: tune the random seed to regenerate identical datasets for docs, talks, or automated tests.
+- **Low-effort onboarding**: one file (`main.py`) exposes all functionality, so newcomers can trace data flow quickly.
+- **Composable workflows**: run generation, ingestion, and querying separately or as a chained pipeline.
+
+## Project Layout
 
 ```
-├── data/               # Generated CSV files and SQLite database
-├── scripts/            # Reserved for auxiliary utilities (optional)
-├── main.py             # CLI entry point for the entire workflow
-├── requirements.txt    # Third-party dependency list (empty for now)
+├── data/               # Generated CSV files and SQLite database (gitignored)
+├── scripts/            # Optional playground for notebooks/dashboards
+├── main.py             # CLI entry point for every workflow
+├── requirements.txt    # Third-party dependencies (currently empty)
 └── README.md
 ```
 
-## Prerequisites
+## Setup
 
-- Python 3.11 or newer
-- Optional: a virtual environment (`python -m venv .venv`)
+1. Install Python 3.11+.
+2. (Recommended) create a virtualenv:
+   ```bash
+   python -m venv .venv
+   .\.venv\Scripts\activate  # Windows
+   # or
+   source .venv/bin/activate # macOS/Linux
+   ```
+3. Install dependencies (placeholder today but future-proof):
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-Install requirements (none yet, but keeps the workflow consistent):
+## CLI Cheatsheet
+
+| Command | Purpose | Common flags |
+|---------|---------|--------------|
+| `python main.py generate` | Write CSVs to `data/` | `--customers`, `--products`, `--orders`, `--seed`, `--output-dir` |
+| `python main.py ingest` | Load CSVs into SQLite | `--data-dir`, `--db-path` |
+| `python main.py query` | Run canned SQL queries | `--db-path` |
+| `python main.py pipeline` | Run generate → ingest → query | Same flags as `generate` plus storage overrides |
+
+### End-to-end example
 
 ```bash
-pip install -r requirements.txt
+python main.py pipeline --customers 500 --products 150 --orders 5000 --seed 2025 --data-dir data --db-path data/ecommerce.db
 ```
 
-## Quick Start
+## Data Model
 
-1. **Generate CSV datasets**
-   ```bash
-   python main.py generate
-   ```
-   Outputs `customers.csv`, `products.csv`, and `orders.csv` to `data/`.
+| Table | Key fields | Notes |
+|-------|------------|-------|
+| `customers` | `customer_id`, `email`, `status` | Status is validated (`active`, `inactive`, `vip`). |
+| `products` | `product_id`, `category`, `unit_price` | Prices are positive floats with lightweight variability per category. |
+| `orders` | `order_id`, foreign keys to customers/products | Includes quantity, order_total, ISO timestamp. |
 
-2. **Ingest into SQLite**
-   ```bash
-   python main.py ingest
-   ```
-   Creates/overwrites `data/ecommerce.db` with the generated tables.
+Generated CSV headers map 1:1 to table columns, enabling seamless re-use in other databases or BI tools.
 
-3. **Run analytic queries**
-   ```bash
-   python main.py query
-   ```
-   Prints the results of curated SQL queries (top customers, top products, monthly revenue).
+## Built-in Analytics
 
-Prefer a single command? Execute the end-to-end pipeline:
+The `query` command currently surfaces three ready-to-demo questions (see `SQL_QUERIES` inside `main.py`):
 
-```bash
-python main.py pipeline
-```
+- `top_customers` – highest total spend.
+- `top_products` – most units sold.
+- `monthly_revenue` – revenue aggregated by month (UTC).
 
-## Configuration
+Extend the list by adding SQL snippets to the dictionary; each entry prints with its label for easy terminal parsing.
 
-- Adjust dataset sizes (customers, products, orders) or the random seed directly from the CLI:
-  ```bash
-  python main.py generate --customers 500 --products 150 --orders 5000 --seed 2025
-  ```
-- Use `--data-dir` to route output files elsewhere and `--db-path` for custom database locations when ingesting or querying.
+## Customization Tips
 
-## SQL Coverage
+- Point `--data-dir` and `--db-path` at temporary folders when benchmarking another warehouse (DuckDB, Postgres, etc.).
+- Use the deterministic seed to snapshot a dataset, commit it, and run regression tests on data quality rules.
+- Drop notebooks or dashboards into `scripts/` for richer storytelling without bloating the core repo.
 
-The built-in queries (see `main.py`) answer common business questions:
+## Next Ideas
 
-- `top_customers` — highest total spend across all orders.
-- `top_products` — best-selling products by units sold.
-- `monthly_revenue` — revenue trend aggregated per calendar month.
-
-Extend or replace these queries by editing the `SQL_QUERIES` dictionary.
-
-## Next Steps
-
-- Add notebooks or dashboards under `scripts/` for further analysis.
-- Swap SQLite for another warehouse (e.g., DuckDB, PostgreSQL) with minimal changes.
-- Integrate with orchestration tooling (GitHub Actions, Airflow) for automated refreshes.
+- Ship sample notebooks that join the SQLite database with pandas or DuckDB.
+- Add GitHub Actions to regenerate sample data and attach it as an artifact.
+- Publish a container image that wraps the CLI for zero-dependency demos.
 
